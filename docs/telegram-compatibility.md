@@ -1,13 +1,12 @@
 # Telegram standalone compatibility
 
-Current reference: Telegram commit `21f7d109d` (13.2.2, 7303), published
-November 12, 2026. On November 17, the connected standalone installation on
-`11xlr:45454` is `org.telegram.messenger.web` 13.2.2, versionCode 73039,
-running Android 17 on arm64. Source inspection uses the upstream commit; the
-local Telegram working checkout may still contain 12.10.1.
+Current reference: standalone `org.telegram.messenger.web` **13.4.4** (versionCode
+74079) on `11xlr:45454` (Android 17, arm64), verified December 6, 2026.
 
-The previous reference was commit `62b56a07c` (12.10.1, 7038), tested against
-standalone versionCode 70389. That device result is retained below as history.
+Previous references:
+- Commit `21f7d109d` (13.2.2, 7303 / standalone 73039), verified November 17, 2026.
+- Standalone 13.3.1, verified via JVM selector tests.
+- Commit `62b56a07c` (12.10.1, 7038 / standalone 70389), retained below as history.
 
 ## API history
 
@@ -22,6 +21,7 @@ These are the first source releases containing each change in the local upstream
 | 12.10.0 (7031) | `4e1a61eca` | `BaseFragment.createView` becomes protected; `performCreateView` is added | Match protected host methods and emit an override with the actual descriptor. ProfileActivity still declares a public createView in 12.10.1. |
 | 12.10.2 (7086) | `163356809` | R8 optimization and obfuscation are enabled by commenting out `-dontoptimize` and `-dontobfuscate` | Resolve renamed UI callbacks using DEX strings, signatures and call relationships. Account for staticization and parameter reordering. |
 | 13.2.0 (7280) | `55356b2a7` | The blanket `org.telegram.messenger.*` keep rule is removed | Resolve the retained manifest ApplicationLoaderImpl entry and inherited onCreate, plus optimized messenger classes structurally. |
+| 13.4.4 (74079) | standalone APK | R8 `-repackageclasses ''` flattens ~15.4k obfuscated classes into the default package; `SpoilerEffect#addSpoilers` specializes `List` to `ArrayList`; `ActionBarMenuItem#addSubItem` specializes `CharSequence` to `String`; `ReactionsContainerLayout` type field narrows from `int` to `byte` | Match both original package prefixes and default-package descriptors (`HostDexIndex.isHostClass`); accept specialized/narrowed parameter and field types; persist resolved descriptors in MMKV (`HostSymbolCache`) keyed by host APK fingerprint and module build UUID. |
 
 Runtime method capabilities select compatibility behavior. There are no version-number
 thresholds, so forks backporting individual APIs can use the same bridges.
@@ -37,10 +37,17 @@ attributed to that release.
 
 `ApplicationLifecycleResolver` starts from the retained manifest application class
 and finds the inherited lifecycle method. `HostDexIndex` reads base/split DEX files
-using the existing dexlib2 dependency. Resolvers combine retained protocol fields,
-literal strings, signatures, and call/field relationships. A selector must find a
-unique match before its hook is installed. Production code does not embed the
-13.2.2 obfuscated class aliases.
+using dexlib2, indexes classes by descriptor, and uses binary-searched DEX
+string/type/field section indices to avoid unnecessary UTF-8 decoding and skip
+unrelated DEX shards. `HostSymbolCache` persists resolved descriptors in MMKV
+keyed by host package, `longVersionCode`, APK timestamps/sizes, and TMoe
+`BUILD_UUID`, so warm launches skip opening the host APK completely and fall back
+to live resolution automatically if a cached descriptor fails reflective binding.
+`DynamicHookInit.loadHooks` and `MainStartInit.initForPostStartup` share a pinned
+`HostDexIndex.openScope()` on cold starts and release DEX buffers immediately
+afterward. Resolvers combine retained protocol fields, literal strings,
+signatures, and call/field relationships, and require a unique match before a
+hook is installed.
 
 The settings resolver follows the settings item factory and ID assignment, then
 hooks both list population and item clicks. It rolls back list population if
