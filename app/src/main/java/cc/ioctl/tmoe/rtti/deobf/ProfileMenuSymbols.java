@@ -14,14 +14,13 @@ public final class ProfileMenuSymbols {
     public final FieldReference chat, chatInfo;
 
     public ProfileMenuSymbols(HostDexIndex index) {
-        createMenu = index.uniqueMethod(m -> m.getDefiningClass().equals(PROFILE)
-                && m.getParameterTypes().equals(List.of("Z")) && m.getReturnType().equals("V")
-                && HostDexIndex.hasString(m, "DeleteTopics"));
-        openLinkedChat = index.uniqueMethod(m -> m.getDefiningClass().equals(PROFILE)
-                && m.getParameterTypes().isEmpty() && m.getReturnType().equals("V")
-                && HostDexIndex.hasString(m, "chat_id")
-                && HostDexIndex.references(m, r -> r.toString().equals(
-                    "Lorg/telegram/tgnet/TLRPC$ChatFull;->linked_chat_id:J")));
+        createMenu = index.uniqueMethodInClass(PROFILE,
+                m -> m.getParameterTypes().equals(List.of("Z")) && m.getReturnType().equals("V")
+                        && HostDexIndex.hasString(m, "DeleteTopics"));
+        openLinkedChat = index.uniqueMethodInClass(PROFILE,
+                m -> m.getParameterTypes().isEmpty() && m.getReturnType().equals("V")
+                        && HostDexIndex.hasString(m, "chat_id")
+                        && HostDexIndex.hasField(m, "Lorg/telegram/tgnet/TLRPC$ChatFull;", "linked_chat_id", "J"));
         chat = field(createMenu, "Lorg/telegram/tgnet/TLRPC$Chat;");
         chatInfo = field(openLinkedChat, "Lorg/telegram/tgnet/TLRPC$ChatFull;");
     }

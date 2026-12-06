@@ -30,20 +30,20 @@ public final class SettingsDexResolver {
     }
 
     public static Symbols resolve(HostDexIndex index) {
-        Method fill = index.uniqueMethod(m -> m.getDefiningClass().startsWith("Lorg/telegram/ui/")
-                && m.getReturnType().equals("V")
-                && m.getParameterTypes().contains("Ljava/util/ArrayList;")
-                && HostDexIndex.hasString(m, "PREMIUM_GRACE")
-                && HostDexIndex.hasString(m, "VALIDATE_PHONE_NUMBER"));
+        Method fill = index.uniqueHostMethodWithString("PREMIUM_GRACE",
+                m -> HostDexIndex.isHostClass(m.getDefiningClass(), "Lorg/telegram/ui/")
+                        && m.getReturnType().equals("V")
+                        && m.getParameterTypes().contains("Ljava/util/ArrayList;")
+                        && HostDexIndex.hasString(m, "VALIDATE_PHONE_NUMBER"));
         List<String> factoryParameters = Arrays.asList("I", "I", "I", "I",
                 "Ljava/lang/CharSequence;", "Ljava/lang/CharSequence;", "Ljava/lang/CharSequence;");
-        Method factory = index.uniqueMethod(m -> Modifier.isStatic(m.getAccessFlags())
+        Method factory = index.uniqueHostMethod(m -> Modifier.isStatic(m.getAccessFlags())
                 && m.getParameterTypes().equals(factoryParameters)
                 && HostDexIndex.references(fill, r -> r instanceof MethodReference && r.equals(m)));
-        Method click = index.uniqueMethod(m -> m.getDefiningClass().equals(fill.getDefiningClass())
-                && m.getReturnType().equals("V")
-                && m.getParameterTypes().contains(factory.getReturnType())
-                && HostDexIndex.hasString(m, "settings"));
+        Method click = index.uniqueMethodInClass(fill.getDefiningClass(),
+                m -> m.getReturnType().equals("V")
+                        && m.getParameterTypes().contains(factory.getReturnType())
+                        && HostDexIndex.hasString(m, "settings"));
         // Factory.of's first argument is the row ID; follow its write into UItem.
         int idRegister = factory.getImplementation().getRegisterCount() - factoryParameters.size();
         List<FieldReference> ids = new ArrayList<>();

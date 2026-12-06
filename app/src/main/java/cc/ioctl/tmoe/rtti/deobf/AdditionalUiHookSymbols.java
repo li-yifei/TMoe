@@ -22,27 +22,26 @@ public final class AdditionalUiHookSymbols {
     private AdditionalUiHookSymbols() {}
 
     private static Method noSoundHintSetter(HostDexIndex index) {
-        return index.uniqueMethod(m -> AccessFlags.STATIC.isSet(m.getAccessFlags())
-                && m.getReturnType().equals("V") && m.getParameterTypes().equals(List.of("Z"))
-                && HostDexIndex.hasString(m, "noSoundHintShowed"));
+        return index.uniqueHostMethodWithString("noSoundHintShowed",
+                m -> AccessFlags.STATIC.isSet(m.getAccessFlags())
+                        && m.getReturnType().equals("V") && m.getParameterTypes().equals(List.of("Z")));
     }
 
     public static Method maybePlayVisibleVideo(HostDexIndex index) {
         Method setter = noSoundHintSetter(index);
-        return index.uniqueMethod(m -> m.getDefiningClass().startsWith("Lorg/telegram/ui/")
+        return index.uniqueHostMethod(m -> HostDexIndex.isHostClass(m.getDefiningClass(), "Lorg/telegram/ui/")
                 && !AccessFlags.STATIC.isSet(m.getAccessFlags())
                 && m.getReturnType().equals("Z") && m.getParameterTypes().isEmpty()
-                && HostDexIndex.references(m, r -> r.toString().equals(setter.toString())));
+                && HostDexIndex.references(m, r -> r.equals(setter)));
     }
 
     public static Method canBlurChat(HostDexIndex index) {
         String sharedConfig = noSoundHintSetter(index).getDefiningClass();
-        return index.uniqueMethod(m -> m.getDefiningClass().equals(sharedConfig)
-                && AccessFlags.STATIC.isSet(m.getAccessFlags())
-                && m.getReturnType().equals("Z") && m.getParameterTypes().isEmpty()
-                && HostDexIndex.references(m,
-                r -> r.toString().equals("Landroid/os/Build$VERSION;->SDK_INT:I"))
-                && hasLiteral(m, 31));
+        return index.uniqueMethodInClass(sharedConfig,
+                m -> AccessFlags.STATIC.isSet(m.getAccessFlags())
+                        && m.getReturnType().equals("Z") && m.getParameterTypes().isEmpty()
+                        && HostDexIndex.hasField(m, "Landroid/os/Build$VERSION;", "SDK_INT", "I")
+                        && hasLiteral(m, 31));
     }
 
     private static boolean hasLiteral(Method method, int value) {
@@ -65,18 +64,18 @@ public final class AdditionalUiHookSymbols {
     }
 
     public static CameraMode cameraMode(HostDexIndex index) {
-        Method setter = index.uniqueMethod(m -> m.getDefiningClass().equals(ENTER_VIEW)
-                && m.getParameterTypes().equals(List.of("Z", "Z")) && m.getReturnType().equals("V")
-                && HostDexIndex.hasString(m, "currentModeVideoChannel")
-                && HostDexIndex.hasString(m, "currentModeVideo")
-                && HostDexIndex.references(m, r -> r.toString().equals(
-                "Landroid/content/SharedPreferences$Editor;->putBoolean(Ljava/lang/String;Z)"
-                        + "Landroid/content/SharedPreferences$Editor;")));
-        Method checkRoundVideo = index.uniqueMethod(m -> m.getDefiningClass().equals(ENTER_VIEW)
-                && m.getParameterTypes().isEmpty() && m.getReturnType().equals("V")
-                && HostDexIndex.hasString(m, "currentModeVideoChannel")
-                && HostDexIndex.hasString(m, "currentModeVideo")
-                && HostDexIndex.references(m, r -> r.toString().equals(setter.toString())));
+        Method setter = index.uniqueMethodInClass(ENTER_VIEW,
+                m -> m.getParameterTypes().equals(List.of("Z", "Z")) && m.getReturnType().equals("V")
+                        && HostDexIndex.hasString(m, "currentModeVideoChannel")
+                        && HostDexIndex.hasString(m, "currentModeVideo")
+                        && HostDexIndex.references(m, r -> r.toString().equals(
+                        "Landroid/content/SharedPreferences$Editor;->putBoolean(Ljava/lang/String;Z)"
+                                + "Landroid/content/SharedPreferences$Editor;")));
+        Method checkRoundVideo = index.uniqueMethodInClass(ENTER_VIEW,
+                m -> m.getParameterTypes().isEmpty() && m.getReturnType().equals("V")
+                        && HostDexIndex.hasString(m, "currentModeVideoChannel")
+                        && HostDexIndex.hasString(m, "currentModeVideo")
+                        && HostDexIndex.references(m, r -> r.equals(setter)));
         // checkRoundVideo begins by returning when hasRecordVideo has already been initialized.
         Instruction first = checkRoundVideo.getImplementation().getInstructions().iterator().next();
         if (first.getOpcode() != Opcode.IGET_BOOLEAN || !(first instanceof ReferenceInstruction)) {
@@ -101,8 +100,7 @@ public final class AdditionalUiHookSymbols {
 
     public static Greetings greetings(HostDexIndex index) {
         List<ClassDef> matches = new ArrayList<>();
-        for (ClassDef cls : index.classes) {
-            if (!"Landroid/widget/LinearLayout;".equals(cls.getSuperclass())) continue;
+        for (ClassDef cls : index.classesWithSuperclass("Landroid/widget/LinearLayout;")) {
             boolean documentSetter = false, pathSetter = false, measures = false;
             for (Method m : cls.getMethods()) {
                 if (m.getName().equals("setSticker") && m.getReturnType().equals("V")) {
@@ -115,8 +113,8 @@ public final class AdditionalUiHookSymbols {
             if (documentSetter && pathSetter && measures) matches.add(cls);
         }
         ClassDef cls = HostDexIndex.unique(matches);
-        Method measure = index.uniqueMethod(m -> m.getDefiningClass().equals(cls.getType())
-                && m.getName().equals("onMeasure") && m.getParameterTypes().equals(List.of("I", "I")));
+        Method measure = index.uniqueMethodInClass(cls.getType(),
+                m -> m.getName().equals("onMeasure") && m.getParameterTypes().equals(List.of("I", "I")));
         Set<String> fields = new LinkedHashSet<>();
         boolean textView = false;
         for (Instruction instruction : measure.getImplementation().getInstructions()) {

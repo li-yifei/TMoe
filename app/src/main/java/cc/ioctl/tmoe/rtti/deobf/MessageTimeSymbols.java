@@ -19,9 +19,8 @@ public final class MessageTimeSymbols {
     public final FieldReference time, paint, width, textWidth, messageOwner;
 
     public MessageTimeSymbols(HostDexIndex index) {
-        measureTime = index.uniqueMethod(m -> m.getReturnType().equals("V")
-                && m.getParameterTypes().size() == 1
-                && HostDexIndex.hasString(m, "MessageScheduledRepeatMonthlyMany"));
+        measureTime = index.uniqueHostMethodWithString("MessageScheduledRepeatMonthlyMany",
+                m -> m.getReturnType().equals("V") && m.getParameterTypes().size() == 1);
         String owner = measureTime.getDefiningClass();
         List<Instruction> instructions = new ArrayList<>();
         measureTime.getImplementation().getInstructions().forEach(instructions::add);

@@ -18,11 +18,11 @@ public final class SponsoredMessageResolver {
     private SponsoredMessageResolver() {}
 
     public static Method findGetter(HostDexIndex index) {
-        return index.uniqueMethod(SponsoredMessageResolver::isGetter);
+        return index.uniqueHostMethodWithType(GET_SPONSORED, SponsoredMessageResolver::isGetter);
     }
 
     public static boolean isGetter(Method method) {
-        if (!method.getDefiningClass().startsWith("Lorg/telegram/messenger/")
+        if (!HostDexIndex.isHostClass(method.getDefiningClass(), "Lorg/telegram/messenger/")
                 || AccessFlags.STATIC.isSet(method.getAccessFlags())
                 || !method.getParameterTypes().equals(List.of("J"))
                 || !method.getReturnType().startsWith("L")

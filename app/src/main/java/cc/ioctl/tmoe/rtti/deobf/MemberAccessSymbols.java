@@ -16,16 +16,16 @@ public final class MemberAccessSymbols {
     private MemberAccessSymbols() {}
 
     public static Method putChats(HostDexIndex index) {
-        return index.uniqueMethod(m -> m.getDefiningClass().startsWith("Lorg/telegram/messenger/")
-                && m.getReturnType().equals("V")
-                && (m.getParameterTypes().equals(List.of("Ljava/util/List;"))
-                || m.getParameterTypes().equals(List.of("Ljava/util/ArrayList;")))
-                && HostDexIndex.hasString(m, "REPLACE INTO chats VALUES(?, ?, ?)"));
+        return index.uniqueHostMethodWithString("REPLACE INTO chats VALUES(?, ?, ?)",
+                m -> HostDexIndex.isHostClass(m.getDefiningClass(), "Lorg/telegram/messenger/")
+                        && m.getReturnType().equals("V")
+                        && (m.getParameterTypes().equals(List.of("Ljava/util/List;"))
+                        || m.getParameterTypes().equals(List.of("Ljava/util/ArrayList;"))));
     }
 
     public static FieldReference profileChatId(HostDexIndex index) {
-        Method create = index.uniqueMethod(m -> m.getDefiningClass().equals(PROFILE)
-                && m.getName().equals("onFragmentCreate") && HostDexIndex.hasString(m, "chat_id"));
+        Method create = index.uniqueMethodInClass(PROFILE,
+                m -> m.getName().equals("onFragmentCreate") && HostDexIndex.hasString(m, "chat_id"));
         boolean afterKey = false;
         List<FieldReference> matches = new ArrayList<>();
         for (Instruction instruction : create.getImplementation().getInstructions()) {
@@ -47,8 +47,8 @@ public final class MemberAccessSymbols {
 
     public static FieldReference onlineText(HostDexIndex index) {
         List<String> types = new ArrayList<>();
-        for (ClassDef cls : index.classes) {
-            if (!cls.getType().startsWith("Lorg/telegram/ui/")) continue;
+        for (ClassDef cls : index.hostClasses) {
+            if (!HostDexIndex.isHostClass(cls.getType(), "Lorg/telegram/ui/")) continue;
             boolean constructor = false;
             int overrides = 0;
             for (Method method : cls.getMethods()) {
@@ -64,10 +64,9 @@ public final class MemberAccessSymbols {
         }
         String type = HostDexIndex.unique(types);
         List<FieldReference> matches = new ArrayList<>();
-        for (ClassDef cls : index.classes) {
-            if (cls.getType().equals(PROFILE)) {
-                for (var field : cls.getFields()) if (field.getType().equals(type)) matches.add(field);
-            }
+        ClassDef profileCls = index.classByType(PROFILE);
+        if (profileCls != null) {
+            for (var field : profileCls.getFields()) if (field.getType().equals(type)) matches.add(field);
         }
         return HostDexIndex.unique(matches);
     }

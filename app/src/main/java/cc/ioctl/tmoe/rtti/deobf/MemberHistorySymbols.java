@@ -27,20 +27,19 @@ public final class MemberHistorySymbols {
     }
 
     public static History history(HostDexIndex index) {
-        Method update = index.uniqueMethod(m -> m.getReturnType().equals("V")
-                && m.getParameterTypes().equals(List.of("Z"))
-                && HostDexIndex.references(m, r -> r.toString().equals(
-                "Lorg/telegram/tgnet/TLRPC$User;->bot_has_main_app:Z"))
-                && HostDexIndex.references(m, r -> r.toString().equals(
-                "Lorg/telegram/tgnet/TLRPC$User;->bot_can_edit:Z")));
+        Method update = index.uniqueHostMethodWithField(
+                "Lorg/telegram/tgnet/TLRPC$User;", "bot_has_main_app", "Z",
+                m -> m.getReturnType().equals("V")
+                        && m.getParameterTypes().equals(List.of("Z"))
+                        && HostDexIndex.hasField(m, "Lorg/telegram/tgnet/TLRPC$User;", "bot_can_edit", "Z"));
         String owner = update.getDefiningClass();
-        Method setCount = index.uniqueMethod(m -> m.getDefiningClass().equals(owner)
-                && m.getName().equals("setCommonGroupsCount")
-                && m.getParameterTypes().equals(List.of("I")) && m.getReturnType().equals("V")
-                && HostDexIndex.references(m, r -> r.equals(update)));
-        Method constructor = index.uniqueMethod(m -> m.getDefiningClass().equals(owner)
-                && m.getName().equals("<init>") && m.getParameterTypes().size() > 2
-                && m.getParameterTypes().subList(0, 2).equals(List.of("Landroid/content/Context;", "J")));
+        Method setCount = index.uniqueMethodInClass(owner,
+                m -> m.getName().equals("setCommonGroupsCount")
+                        && m.getParameterTypes().equals(List.of("I")) && m.getReturnType().equals("V")
+                        && HostDexIndex.references(m, r -> r.equals(update)));
+        Method constructor = index.uniqueMethodInClass(owner,
+                m -> m.getName().equals("<init>") && m.getParameterTypes().size() > 2
+                        && m.getParameterTypes().subList(0, 2).equals(List.of("Landroid/content/Context;", "J")));
         int parameterWords = 1;
         for (CharSequence parameter : constructor.getParameterTypes()) {
             parameterWords += parameter.equals("J") || parameter.equals("D") ? 2 : 1;
@@ -85,25 +84,24 @@ public final class MemberHistorySymbols {
     }
 
     public static Mentions mentions(HostDexIndex index) {
-        Method search = index.uniqueMethod(m -> m.getReturnType().equals("V")
-                && !AccessFlags.STATIC.isSet(m.getAccessFlags())
-                && m.getParameterTypes().equals(List.of(
-                "Ljava/lang/CharSequence;", "I", "Ljava/util/ArrayList;", "Z", "Z"))
-                && HostDexIndex.references(m, r -> r.toString().equals(
-                "Lorg/telegram/tgnet/TLRPC$ChatFull;->participants:Lorg/telegram/tgnet/TLRPC$ChatParticipants;")));
+        Method search = index.uniqueHostMethodWithField(
+                "Lorg/telegram/tgnet/TLRPC$ChatFull;", "participants", "Lorg/telegram/tgnet/TLRPC$ChatParticipants;",
+                m -> m.getReturnType().equals("V")
+                        && !AccessFlags.STATIC.isSet(m.getAccessFlags())
+                        && m.getParameterTypes().equals(List.of(
+                        "Ljava/lang/CharSequence;", "I", "Ljava/util/ArrayList;", "Z", "Z")));
         String owner = search.getDefiningClass();
-        Method show = index.uniqueMethod(m -> m.getDefiningClass().equals(owner)
-                && m.getReturnType().equals("V") && m.getParameterTypes().size() == 3
-                && m.getParameterTypes().contains("Ljava/util/ArrayList;")
-                && m.getParameterTypes().contains("Z")
-                && HostDexIndex.references(m, r -> r.toString().equals(
-                "Lorg/telegram/tgnet/TLRPC$User;->bot:Z"))
-                && HostDexIndex.references(m, r -> r.toString().equals(
-                "Ljava/util/Iterator;->remove()V")));
+        Method show = index.uniqueMethodInClass(owner,
+                m -> m.getReturnType().equals("V") && m.getParameterTypes().size() == 3
+                        && m.getParameterTypes().contains("Ljava/util/ArrayList;")
+                        && m.getParameterTypes().contains("Z")
+                        && HostDexIndex.hasField(m, "Lorg/telegram/tgnet/TLRPC$User;", "bot", "Z")
+                        && HostDexIndex.references(m, r -> r.toString().equals(
+                        "Ljava/util/Iterator;->remove()V")));
         String chatOwner = "L" + AccountAccessSymbols.chatClass(index).replace('.', '/') + ";";
-        Method currentChat = index.uniqueMethod(m -> m.getDefiningClass().equals(chatOwner)
-                && m.getParameterTypes().isEmpty()
-                && m.getReturnType().equals("Lorg/telegram/tgnet/TLRPC$Chat;"));
+        Method currentChat = index.uniqueMethodInClass(chatOwner,
+                m -> m.getParameterTypes().isEmpty()
+                        && m.getReturnType().equals("Lorg/telegram/tgnet/TLRPC$Chat;"));
         List<Instruction> code = new ArrayList<>();
         search.getImplementation().getInstructions().forEach(code::add);
         List<List<FieldReference>> pairs = new ArrayList<>();
@@ -133,10 +131,9 @@ public final class MemberHistorySymbols {
 
     private static FieldReference fieldByType(HostDexIndex index, String owner, String type) {
         List<FieldReference> matches = new ArrayList<>();
-        for (ClassDef cls : index.classes) {
-            if (cls.getType().equals(owner)) {
-                for (var field : cls.getFields()) if (field.getType().equals(type)) matches.add(field);
-            }
+        ClassDef cls = index.classByType(owner);
+        if (cls != null) {
+            for (var field : cls.getFields()) if (field.getType().equals(type)) matches.add(field);
         }
         return HostDexIndex.unique(matches);
     }

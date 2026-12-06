@@ -20,7 +20,9 @@ public class AccountAccessSymbolsTest {
         var messages = AccountAccessSymbols.messages(index);
         assertEquals(4, messages.size());
         assertEquals(messages.get(0).getReturnType(), messages.get(1).getDefiningClass());
-        assertTrue(AccountAccessSymbols.chatClass(index).startsWith("org.telegram.ui."));
+        String chatClass = AccountAccessSymbols.chatClass(index);
+        assertTrue(chatClass.startsWith("org.telegram.ui.") || !chatClass.contains("."));
+        assertNotNull(index.classByType("L" + chatClass.replace('.', '/') + ";"));
         var putChats = MemberAccessSymbols.putChats(index);
         var onlineText = MemberAccessSymbols.onlineText(index);
         var profileChatId = MemberAccessSymbols.profileChatId(index);

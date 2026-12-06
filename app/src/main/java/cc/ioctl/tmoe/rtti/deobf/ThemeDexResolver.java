@@ -20,19 +20,18 @@ public final class ThemeDexResolver {
     }
 
     public static Symbols resolve(HostDexIndex index) {
-        Method keys = index.uniqueMethod(m -> m.getReturnType().equals("Landroid/util/SparseArray;")
-                && m.getParameterTypes().isEmpty()
-                && HostDexIndex.hasString(m, "windowBackgroundWhite")
-                && HostDexIndex.hasString(m, "windowBackgroundWhiteBlackText"));
-        Method keyIndex = index.uniqueMethod(m -> m.getDefiningClass().equals(keys.getDefiningClass())
-                && Modifier.isStatic(m.getAccessFlags()) && m.getReturnType().equals("I")
-                && m.getParameterTypes().size() == 1
-                && m.getParameterTypes().get(0).equals("Ljava/lang/String;"));
-        Method lastFragment = index.uniqueMethod(m ->
-                m.getDefiningClass().equals("Lorg/telegram/ui/ActionBar/ActionBarLayout;")
-                        && m.getName().equals("getLastFragment") && m.getParameterTypes().isEmpty());
-        Method themedColor = index.uniqueMethod(m -> m.getDefiningClass().equals(lastFragment.getReturnType())
-                && m.getName().equals("getThemedColor") && m.getReturnType().equals("I"));
+        Method keys = index.uniqueHostMethodWithString("windowBackgroundWhite",
+                m -> m.getReturnType().equals("Landroid/util/SparseArray;")
+                        && m.getParameterTypes().isEmpty()
+                        && HostDexIndex.hasString(m, "windowBackgroundWhiteBlackText"));
+        Method keyIndex = index.uniqueMethodInClass(keys.getDefiningClass(),
+                m -> Modifier.isStatic(m.getAccessFlags()) && m.getReturnType().equals("I")
+                        && m.getParameterTypes().size() == 1
+                        && m.getParameterTypes().get(0).equals("Ljava/lang/String;"));
+        Method lastFragment = index.uniqueMethodInClass("Lorg/telegram/ui/ActionBar/ActionBarLayout;",
+                m -> m.getName().equals("getLastFragment") && m.getParameterTypes().isEmpty());
+        Method themedColor = index.uniqueMethodInClass(lastFragment.getReturnType(),
+                m -> m.getName().equals("getThemedColor") && m.getReturnType().equals("I"));
         List<MethodReference> calls = new ArrayList<>();
         HostDexIndex.references(themedColor, r -> {
             if (r instanceof MethodReference) {

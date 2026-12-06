@@ -20,14 +20,14 @@ public final class InfoContainerSymbols {
         profileMenu = profile.createMenu;
         profileChat = profile.chat;
         editVisible = firstField(profileMenu, Opcode.IPUT_BOOLEAN, f -> true);
-        editUpdate = index.uniqueMethod(m -> m.getParameterTypes().equals(List.of("Z", "Z"))
-                && HostDexIndex.hasString(m, "DiscussionInfoShort")
-                && HostDexIndex.hasString(m, "ChannelAdministrators"));
+        editUpdate = index.uniqueHostMethodWithString("DiscussionInfoShort",
+                m -> m.getParameterTypes().equals(List.of("Z", "Z"))
+                        && HostDexIndex.hasString(m, "ChannelAdministrators"));
         String editor = editUpdate.getDefiningClass();
         editCreate = createView(index, editor);
         settingsSection = sectionHiddenWithContainer(editCreate);
         editChat = uniqueField(index, editor, "Lorg/telegram/tgnet/TLRPC$Chat;");
-        Method valueGetter = index.uniqueMethod(m -> m.getName().equals("getValueTextView")
+        Method valueGetter = index.uniqueHostMethod(m -> m.getName().equals("getValueTextView")
                 && HostDexIndex.references(editUpdate, r -> r instanceof MethodReference
                     && ((MethodReference) r).getDefiningClass().equals(m.getDefiningClass())));
         String cell = valueGetter.getDefiningClass();
@@ -37,23 +37,24 @@ public final class InfoContainerSymbols {
                 r -> r instanceof StringReference && ((StringReference) r).getString().equals("%d/%d"), cell);
         logCell = firstVisibilityReceiver(editUpdate, cell);
 
-        Method constructor = index.uniqueMethod(m -> m.getName().equals("<init>")
-                && m.getParameterTypes().equals(List.of("Landroid/os/Bundle;"))
-                && HostDexIndex.hasString(m, "transfer") && HostDexIndex.hasString(m, "open_search")
-                && HostDexIndex.hasString(m, "selectType"));
+        Method constructor = index.uniqueHostMethodWithString("open_search",
+                m -> m.getName().equals("<init>")
+                        && m.getParameterTypes().equals(List.of("Landroid/os/Bundle;"))
+                        && HostDexIndex.hasString(m, "transfer")
+                        && HostDexIndex.hasString(m, "selectType"));
         String users = constructor.getDefiningClass();
         usersCreate = createView(index, users);
         usersChat = uniqueField(index, users, "Lorg/telegram/tgnet/TLRPC$Chat;");
-        bind = index.uniqueMethod(m -> HostDexIndex.hasString(m, "ChannelAddException")
-                && HostDexIndex.hasString(m, "BroadcastGroupConvert")
-                && m.getParameterTypes().size() == 2);
+        bind = index.uniqueHostMethodWithString("ChannelAddException",
+                m -> m.getParameterTypes().size() == 2
+                        && HostDexIndex.hasString(m, "BroadcastGroupConvert"));
         String adapter = bind.getDefiningClass(), holder = bind.getParameterTypes().get(0).toString();
         adapterOwner = uniqueField(index, adapter, users);
         holderView = uniqueField(index, holder, "Landroid/view/View;");
-        enabled = index.uniqueMethod(m -> m.getDefiningClass().equals(adapter)
-                && m.getReturnType().equals("Z") && m.getParameterTypes().equals(List.of(holder)));
-        Method viewType = index.uniqueMethod(m -> m.getDefiningClass().equals(adapter)
-                && m.getReturnType().equals("I") && m.getParameterTypes().equals(List.of("I")));
+        enabled = index.uniqueMethodInClass(adapter,
+                m -> m.getReturnType().equals("Z") && m.getParameterTypes().equals(List.of(holder)));
+        Method viewType = index.uniqueMethodInClass(adapter,
+                m -> m.getReturnType().equals("I") && m.getParameterTypes().equals(List.of("I")));
         List<FieldReference> dividers = fieldsReturning(viewType, users, 3);
         if (dividers.size() != 3) throw new IllegalStateException("Unknown member-list divider layout");
         hiddenRows = new ArrayList<>(List.of(dividers.get(0), dividers.get(2)));
@@ -61,14 +62,16 @@ public final class InfoContainerSymbols {
     }
 
     private static Method createView(HostDexIndex index, String owner) {
-        return index.uniqueMethod(m -> m.getDefiningClass().equals(owner) && m.getName().equals("createView")
+        return index.uniqueMethodInClass(owner, m -> m.getName().equals("createView")
                 && m.getParameterTypes().equals(List.of("Landroid/content/Context;")));
     }
 
     private static FieldReference uniqueField(HostDexIndex index, String owner, String type) {
         List<FieldReference> fields = new ArrayList<>();
-        for (var cls : index.classes) if (cls.getType().equals(owner))
+        var cls = index.classByType(owner);
+        if (cls != null) {
             for (var field : cls.getFields()) if (field.getType().equals(type)) fields.add(field);
+        }
         return HostDexIndex.unique(fields);
     }
 

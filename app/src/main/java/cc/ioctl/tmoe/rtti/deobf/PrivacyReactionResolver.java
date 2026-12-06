@@ -24,18 +24,17 @@ public final class PrivacyReactionResolver {
     private PrivacyReactionResolver() {}
 
     public static Method doubleTapEnabled(HostDexIndex index) {
-        return index.uniqueMethod(m -> m.getDefiningClass().startsWith("Lorg/telegram/ui/")
-                && m.getReturnType().equals("Z")
-                && !AccessFlags.STATIC.isSet(m.getAccessFlags())
-                && (m.getParameterTypes().equals(List.of("Landroid/view/View;"))
-                    || m.getParameterTypes().equals(Arrays.asList("Landroid/view/View;", "I")))
-                && HostDexIndex.hasString(m, "animated_")
-                && HostDexIndex.references(m,
-                        r -> r.toString().equals("Lorg/telegram/tgnet/TLRPC$TL_availableReaction;")));
+        return index.uniqueHostMethodWithString("animated_",
+                m -> HostDexIndex.isHostClass(m.getDefiningClass(), "Lorg/telegram/ui/")
+                        && m.getReturnType().equals("Z")
+                        && !AccessFlags.STATIC.isSet(m.getAccessFlags())
+                        && (m.getParameterTypes().equals(List.of("Landroid/view/View;"))
+                            || m.getParameterTypes().equals(Arrays.asList("Landroid/view/View;", "I")))
+                        && HostDexIndex.hasType(m, "Lorg/telegram/tgnet/TLRPC$TL_availableReaction;"));
     }
 
     public static Method getUser(HostDexIndex index) {
-        return index.uniqueMethod(m -> m.getDefiningClass().startsWith("Lorg/telegram/messenger/")
+        return index.uniqueHostMethod(m -> HostDexIndex.isHostClass(m.getDefiningClass(), "Lorg/telegram/messenger/")
                 && !AccessFlags.STATIC.isSet(m.getAccessFlags())
                 && m.getReturnType().equals(USER)
                 && m.getParameterTypes().equals(List.of("Ljava/lang/Long;"))
@@ -46,7 +45,7 @@ public final class PrivacyReactionResolver {
     }
 
     public static Method isService(HostDexIndex index) {
-        return index.uniqueMethod(m -> m.getDefiningClass().startsWith("Lorg/telegram/messenger/")
+        return index.uniqueHostMethod(m -> HostDexIndex.isHostClass(m.getDefiningClass(), "Lorg/telegram/messenger/")
                 && AccessFlags.STATIC.isSet(m.getAccessFlags())
                 && m.getReturnType().equals("Z") && m.getParameterTypes().equals(List.of("J"))
                 && hasLiteral(m, 333000) && hasLiteral(m, 777000) && hasLiteral(m, 42777));
@@ -71,12 +70,12 @@ public final class PrivacyReactionResolver {
     }
 
     public static PhoneHeader phoneHeader(HostDexIndex index) {
-        Method update = index.uniqueMethod(m -> m.getDefiningClass().startsWith("Lorg/telegram/ui/")
-                && !AccessFlags.STATIC.isSet(m.getAccessFlags())
-                && m.getReturnType().equals("V")
-                && m.getParameterTypes().equals(List.of(USER))
-                && HostDexIndex.hasString(m, " • @")
-                && HostDexIndex.references(m, r -> r.toString().equals(USER + "->phone:Ljava/lang/String;")));
+        Method update = index.uniqueHostMethodWithString(" • @",
+                m -> HostDexIndex.isHostClass(m.getDefiningClass(), "Lorg/telegram/ui/")
+                        && !AccessFlags.STATIC.isSet(m.getAccessFlags())
+                        && m.getReturnType().equals("V")
+                        && m.getParameterTypes().equals(List.of(USER))
+                        && HostDexIndex.hasField(m, USER, "phone", "Ljava/lang/String;"));
         // Follow the first TextView receiver after the phone/username separator into setText.
         // Register writes invalidate origins, so a reused register cannot select an earlier view.
         boolean separatorSeen = false;

@@ -13,8 +13,8 @@ public final class EmojiChannelResolver {
     private EmojiChannelResolver() {}
 
     public static Method systemEmojiReplacement(HostDexIndex index) {
-        return index.uniqueMethod(method ->
-                method.getDefiningClass().startsWith("Lorg/telegram/messenger/")
+        return index.uniqueHostMethod(method ->
+                HostDexIndex.isHostClass(method.getDefiningClass(), "Lorg/telegram/messenger/")
                         && AccessFlags.STATIC.isSet(method.getAccessFlags())
                         && method.getReturnType().equals("Ljava/lang/CharSequence;")
                         && parameters(method).equals(Arrays.asList("Ljava/lang/CharSequence;",
@@ -26,17 +26,16 @@ public final class EmojiChannelResolver {
     }
 
     public static Method nextUnreadChannel(HostDexIndex index) {
-        return index.uniqueMethod(method ->
-                method.getDefiningClass().startsWith("Lorg/telegram/ui/")
+        return index.uniqueHostMethod(method ->
+                HostDexIndex.isHostClass(method.getDefiningClass(), "Lorg/telegram/ui/")
                         && AccessFlags.STATIC.isSet(method.getAccessFlags())
                         && method.getReturnType().equals("Lorg/telegram/tgnet/TLRPC$Dialog;")
                         && parameters(method).equals(Arrays.asList("J", "I", "I", "Z", "[I")));
     }
 
     public static List<Method> channelDrawMethods(HostDexIndex index, Method nextUnread) {
-        List<Method> methods = index.findMethods(method -> {
-            if (!method.getDefiningClass().equals(nextUnread.getDefiningClass())
-                    || AccessFlags.STATIC.isSet(method.getAccessFlags())
+        List<Method> methods = index.findMethodsInClass(nextUnread.getDefiningClass(), method -> {
+            if (AccessFlags.STATIC.isSet(method.getAccessFlags())
                     || !method.getReturnType().equals("V")) return false;
             List<String> params = parameters(method);
             if (params.isEmpty() || !params.get(0).equals("Landroid/graphics/Canvas;")) return false;

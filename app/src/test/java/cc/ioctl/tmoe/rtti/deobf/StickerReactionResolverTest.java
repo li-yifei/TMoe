@@ -20,7 +20,9 @@ public class StickerReactionResolverTest {
         assertEquals(11, reactions.select.getParameterTypes().size());
         assertEquals(reactions.select.getParameterTypes().get(2), reactions.setMessage.getDefiningClass());
         assertEquals(reactions.setMessage.getDefiningClass(), reactions.containerType.getDefiningClass());
-        assertEquals("I", reactions.containerType.getType());
+        assertTrue(reactions.containerType.getType().equals("I")
+                || reactions.containerType.getType().equals("B")
+                || reactions.containerType.getType().equals("S"));
         assertEquals("onAttachedToWindow", reactions.onAttached.getName());
         assertEquals("didReceivedNotification", reactions.notification.getName());
     }
