@@ -5,7 +5,7 @@ import android.widget.LinearLayout
 import cc.ioctl.tmoe.base.annotation.FunctionHookEntry
 import cc.ioctl.tmoe.hook.base.CommonDynamicHook
 import cc.ioctl.tmoe.rtti.deobf.AdditionalUiHookSymbols
-import cc.ioctl.tmoe.rtti.deobf.HostDexIndex
+import cc.ioctl.tmoe.rtti.deobf.HostSymbolCache
 import com.github.kyuubiran.ezxhelper.utils.hookAfter
 import com.github.kyuubiran.ezxhelper.utils.hookBefore
 import com.github.kyuubiran.ezxhelper.utils.loadClass
@@ -19,10 +19,22 @@ object ProhibitChatGreetings : CommonDynamicHook() {
 
     override fun initOnce(): Boolean {
         val named = loadClassOrNull("org.telegram.ui.Components.ChatGreetingsView")
-        val symbols = if (named == null) AdditionalUiHookSymbols.greetings(HostDexIndex.get()) else null
-        val cgv = named ?: loadClass(symbols!!.className)
-        val fields = (symbols?.hiddenViewFields ?: listOf("stickerToSendView", "descriptionView"))
-            .map { cgv.getDeclaredField(it).apply { isAccessible = true } }
+        val (cgv, fields) = if (named != null) {
+            named to listOf("stickerToSendView", "descriptionView")
+                .map { named.getDeclaredField(it).apply { isAccessible = true } }
+        } else {
+            HostSymbolCache.resolve("chat_greetings", 3,
+                { index ->
+                    val s = AdditionalUiHookSymbols.greetings(index)
+                    arrayOf(s.className, s.hiddenViewFields[0], s.hiddenViewFields[1])
+                },
+                { d ->
+                    val cls = loadClass(d[0])
+                    val resolvedFields = listOf(d[1], d[2])
+                        .map { cls.getDeclaredField(it).apply { isAccessible = true } }
+                    cls to resolvedFields
+                })
+        }
         for (method in cgv.declaredMethods) {
             when (method.name) {
                 "onMeasure" -> onMeasure(method, fields)

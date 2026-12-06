@@ -27,6 +27,7 @@ import java.util.Random;
 
 import cc.ioctl.tmoe.rtti.deobf.ClassLocator;
 import cc.ioctl.tmoe.rtti.deobf.HostDexIndex;
+import cc.ioctl.tmoe.rtti.deobf.HostSymbolCache;
 import cc.ioctl.tmoe.rtti.deobf.ThemeDexResolver;
 import cc.ioctl.tmoe.util.Initiator;
 import cc.ioctl.tmoe.util.Utils;
@@ -213,11 +214,17 @@ public class Theme {
             sOptimizedThemeChecked = true;
             if (Initiator.load("org.telegram.ui.ActionBar.Theme") == null) {
                 try {
-                    ThemeDexResolver.Symbols symbols = ThemeDexResolver.resolve(HostDexIndex.get());
-                    sOptimizedKeyIndex = HostDexIndex.resolve(symbols.keyIndex);
-                    sOptimizedColor = HostDexIndex.resolve(symbols.color);
-                    sOptimizedKeyIndex.setAccessible(true);
-                    sOptimizedColor.setAccessible(true);
+                    Method[] resolved = HostSymbolCache.resolve("theme_color", 2,
+                            index -> {
+                                ThemeDexResolver.Symbols symbols = ThemeDexResolver.resolve(index);
+                                return new String[]{symbols.keyIndex.toString(), symbols.color.toString()};
+                            },
+                            d -> new Method[]{
+                                    HostDexIndex.resolveDescriptor(d[0]),
+                                    HostDexIndex.resolveDescriptor(d[1])
+                            });
+                    sOptimizedKeyIndex = resolved[0];
+                    sOptimizedColor = resolved[1];
                 } catch (Exception e) {
                     Utils.loge(e);
                 }
@@ -225,7 +232,14 @@ public class Theme {
         }
         if (sOptimizedColor != null) {
             try {
-                int index = (Integer) sOptimizedKeyIndex.invoke(null, key);
+                Integer cachedIdx = sCachedColorKeyIndex.get(key);
+                int index;
+                if (cachedIdx != null) {
+                    index = cachedIdx;
+                } else {
+                    index = (Integer) sOptimizedKeyIndex.invoke(null, key);
+                    sCachedColorKeyIndex.put(key, index);
+                }
                 if (index >= 0) return (Integer) sOptimizedColor.invoke(null, index, null);
             } catch (ReflectiveOperationException e) {
                 Utils.loge(e);

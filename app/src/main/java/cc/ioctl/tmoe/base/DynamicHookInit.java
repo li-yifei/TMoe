@@ -8,6 +8,7 @@ import cc.ioctl.tmoe.hook.core.InvalidationHook;
 import cc.ioctl.tmoe.hook.core.ProfileActivityRowHook;
 import cc.ioctl.tmoe.hook.core.SettingEntryHook;
 import cc.ioctl.tmoe.hook.func.HideUserAvatar;
+import cc.ioctl.tmoe.rtti.deobf.HostDexIndex;
 import cc.ioctl.tmoe.util.Utils;
 
 /**
@@ -16,8 +17,15 @@ import cc.ioctl.tmoe.util.Utils;
 public class DynamicHookInit {
 
     public static void loadHooks() {
-        initializeCoreHooks();
-        initializeFunctionHooks();
+        long startNs = System.nanoTime();
+        try (AutoCloseable ignored = HostDexIndex.openScope()) {
+            initializeCoreHooks();
+            initializeFunctionHooks();
+        } catch (Exception e) {
+            Utils.loge(e);
+        }
+        long elapsedMs = (System.nanoTime() - startNs) / 1_000_000L;
+        Utils.logi("DynamicHookInit.loadHooks finished in " + elapsedMs + "ms");
     }
 
     private static void initializeCoreHooks() {

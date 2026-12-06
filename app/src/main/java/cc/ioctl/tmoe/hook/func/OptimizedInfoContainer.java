@@ -14,12 +14,11 @@ import cc.ioctl.tmoe.R;
 import cc.ioctl.tmoe.hook.base.CommonDynamicHook;
 import cc.ioctl.tmoe.lifecycle.Parasitics;
 import cc.ioctl.tmoe.rtti.deobf.HostDexIndex;
+import cc.ioctl.tmoe.rtti.deobf.HostSymbolCache;
 import cc.ioctl.tmoe.rtti.deobf.InfoContainerSymbols;
 import cc.ioctl.tmoe.util.HookUtils;
-import cc.ioctl.tmoe.util.Initiator;
 import de.robv.android.xposed.XC_MethodHook;
 import de.robv.android.xposed.XposedBridge;
-import org.jf.dexlib2.iface.reference.FieldReference;
 
 /** Keeps Telegram's own information screens and hides unavailable management actions. */
 final class OptimizedInfoContainer {
@@ -37,26 +36,56 @@ final class OptimizedInfoContainer {
 
     private OptimizedInfoContainer(CommonDynamicHook hook) throws Exception {
         this.hook = hook;
-        InfoContainerSymbols s = new InfoContainerSymbols(HostDexIndex.get());
-        profileMenu = HostDexIndex.resolve(s.profileMenu);
-        editCreate = HostDexIndex.resolve(s.editCreate);
-        editUpdate = HostDexIndex.resolve(s.editUpdate);
-        usersCreate = HostDexIndex.resolve(s.usersCreate);
-        bind = HostDexIndex.resolve(s.bind);
-        enabled = HostDexIndex.resolve(s.enabled);
-        profileChat = field(s.profileChat); editVisible = field(s.editVisible);
-        editChat = field(s.editChat); adminCell = field(s.adminCell);
-        blockCell = field(s.blockCell); logCell = field(s.logCell);
-        usersChat = field(s.usersChat); adapterOwner = field(s.adapterOwner);
-        holderView = field(s.holderView);
-        settingsSection = field(s.settingsSection);
-        for (FieldReference row : s.hiddenRows) hiddenRows.add(field(row));
-    }
-
-    private static Field field(FieldReference reference) throws Exception {
-        Field field = Initiator.loadClass(reference.getDefiningClass()).getDeclaredField(reference.getName());
-        field.setAccessible(true);
-        return field;
+        Object[] resolved = HostSymbolCache.resolve("info_container", 19,
+                index -> {
+                    InfoContainerSymbols s = new InfoContainerSymbols(index);
+                    return new String[]{
+                            s.profileMenu.toString(),
+                            s.editCreate.toString(),
+                            s.editUpdate.toString(),
+                            s.usersCreate.toString(),
+                            s.bind.toString(),
+                            s.enabled.toString(),
+                            HostSymbolCache.fieldKey(s.profileChat),
+                            HostSymbolCache.fieldKey(s.editVisible),
+                            HostSymbolCache.fieldKey(s.editChat),
+                            HostSymbolCache.fieldKey(s.adminCell),
+                            HostSymbolCache.fieldKey(s.blockCell),
+                            HostSymbolCache.fieldKey(s.logCell),
+                            HostSymbolCache.fieldKey(s.usersChat),
+                            HostSymbolCache.fieldKey(s.adapterOwner),
+                            HostSymbolCache.fieldKey(s.holderView),
+                            HostSymbolCache.fieldKey(s.settingsSection),
+                            HostSymbolCache.fieldKey(s.hiddenRows.get(0)),
+                            HostSymbolCache.fieldKey(s.hiddenRows.get(1)),
+                            HostSymbolCache.fieldKey(s.hiddenRows.get(2))
+                    };
+                },
+                d -> {
+                    Object[] out = new Object[19];
+                    for (int i = 0; i < 6; i++) out[i] = HostDexIndex.resolveDescriptor(d[i]);
+                    for (int i = 6; i < 19; i++) out[i] = HostSymbolCache.resolveField(d[i]);
+                    return out;
+                });
+        profileMenu = (Method) resolved[0];
+        editCreate = (Method) resolved[1];
+        editUpdate = (Method) resolved[2];
+        usersCreate = (Method) resolved[3];
+        bind = (Method) resolved[4];
+        enabled = (Method) resolved[5];
+        profileChat = (Field) resolved[6];
+        editVisible = (Field) resolved[7];
+        editChat = (Field) resolved[8];
+        adminCell = (Field) resolved[9];
+        blockCell = (Field) resolved[10];
+        logCell = (Field) resolved[11];
+        usersChat = (Field) resolved[12];
+        adapterOwner = (Field) resolved[13];
+        holderView = (Field) resolved[14];
+        settingsSection = (Field) resolved[15];
+        hiddenRows.add((Field) resolved[16]);
+        hiddenRows.add((Field) resolved[17]);
+        hiddenRows.add((Field) resolved[18]);
     }
 
     private static boolean hasAdminRights(Object chat) throws Exception {

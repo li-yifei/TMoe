@@ -2,7 +2,7 @@ package cc.ioctl.tmoe.hook.func
 
 import cc.ioctl.tmoe.hook.base.CommonDynamicHook
 import cc.ioctl.tmoe.base.annotation.FunctionHookEntry
-import cc.ioctl.tmoe.rtti.deobf.HostDexIndex
+import cc.ioctl.tmoe.rtti.deobf.HostSymbolCache
 import cc.ioctl.tmoe.rtti.deobf.SponsoredMessageResolver
 import com.github.kyuubiran.ezxhelper.utils.hookBefore
 import com.github.kyuubiran.ezxhelper.utils.loadClassOrNull
@@ -24,8 +24,9 @@ object HideSponsoredMsg : CommonDynamicHook() {
             }.hookBefore { if (isEnabled) it.result = null }
         } else {
             // Returning null also prevents ChatActivity from inserting cached sponsored rows.
-            val getter = SponsoredMessageResolver.findGetter(HostDexIndex.get())
-            HostDexIndex.resolve(getter).hookBefore {
+            HostSymbolCache.resolveMethod("sponsored_msg") { index ->
+                SponsoredMessageResolver.findGetter(index)
+            }.hookBefore {
                 if (isEnabled) it.result = null
             }
         }

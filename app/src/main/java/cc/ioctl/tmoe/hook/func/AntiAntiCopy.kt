@@ -6,7 +6,7 @@ import cc.ioctl.tmoe.R
 import cc.ioctl.tmoe.base.annotation.FunctionHookEntry
 import cc.ioctl.tmoe.hook.base.CommonDynamicHook
 import cc.ioctl.tmoe.ui.LocaleController
-import cc.ioctl.tmoe.rtti.deobf.HostDexIndex
+import cc.ioctl.tmoe.rtti.deobf.HostSymbolCache
 import cc.ioctl.tmoe.rtti.deobf.InteractionHookSymbols
 import com.github.kyuubiran.ezxhelper.utils.*
 
@@ -18,7 +18,9 @@ object AntiAntiCopy : CommonDynamicHook() {
     override fun initOnce(): Boolean = tryOrLogFalse {
         val optimized = if (loadClassOrNull("org.telegram.ui.ChatActivity") == null ||
             loadClassOrNull("org.telegram.messenger.MessagesController") == null) {
-            InteractionHookSymbols.copyWithoutForwarding(HostDexIndex.get()).map(HostDexIndex::resolve)
+            HostSymbolCache.resolveMethods("copy_no_forward", 3) { index ->
+                InteractionHookSymbols.copyWithoutForwarding(index)
+            }
         } else null
         val restrictionMethods = optimized?.let { listOf(it[0]) } ?:
             findAllMethods("org.telegram.messenger.MessagesController") { name == "isChatNoForwards" }.toList()

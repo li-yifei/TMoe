@@ -7,6 +7,7 @@ import cc.ioctl.tmoe.base.annotation.FunctionHookEntry
 import cc.ioctl.tmoe.hook.base.CommonDynamicHook
 import cc.ioctl.tmoe.lifecycle.Parasitics
 import cc.ioctl.tmoe.rtti.deobf.HostDexIndex
+import cc.ioctl.tmoe.rtti.deobf.HostSymbolCache
 import cc.ioctl.tmoe.rtti.deobf.StickerReactionResolver
 import cc.ioctl.tmoe.util.HostInfo
 import com.github.kyuubiran.ezxhelper.utils.findMethod
@@ -24,16 +25,32 @@ object ProhibitEnableReactions : CommonDynamicHook() {
     override fun initOnce(): Boolean = tryOrLogFalse {
         if (loadClassOrNull("org.telegram.ui.ChatActivity") == null
             || loadClassOrNull("org.telegram.messenger.MediaDataController") == null) {
-            val symbols = StickerReactionResolver.reactions(HostDexIndex.get())
-            val select = HostDexIndex.resolve(symbols.select)
+            val resolved = HostSymbolCache.resolve("reactions", 5,
+                { index ->
+                    val s = StickerReactionResolver.reactions(index)
+                    arrayOf(
+                        s.select.toString(),
+                        s.setMessage.toString(),
+                        s.onAttached.toString(),
+                        s.notification.toString(),
+                        s.containerType.name
+                    )
+                },
+                { d ->
+                    val select = HostDexIndex.resolveDescriptor(d[0])
+                    val setMessage = HostDexIndex.resolveDescriptor(d[1])
+                    val attached = HostDexIndex.resolveDescriptor(d[2])
+                    val notification = HostDexIndex.resolveDescriptor(d[3])
+                    val type = setMessage.declaringClass.getDeclaredField(d[4]).apply { isAccessible = true }
+                    arrayOf(select, setMessage, attached, notification, type)
+                })
+            val select = resolved[0] as java.lang.reflect.Method
             val doubleTapIndex = select.parameterTypes.indexOf(Boolean::class.javaPrimitiveType)
             require(doubleTapIndex >= 0) { "Missing selectReaction double-tap argument" }
-            val setMessage = HostDexIndex.resolve(symbols.setMessage)
-            val attached = HostDexIndex.resolve(symbols.onAttached)
-            val notification = HostDexIndex.resolve(symbols.notification)
-            val type = setMessage.declaringClass.getDeclaredField(symbols.containerType.name).apply {
-                isAccessible = true
-            }
+            val setMessage = resolved[1] as java.lang.reflect.Method
+            val attached = resolved[2] as java.lang.reflect.Method
+            val notification = resolved[3] as java.lang.reflect.Method
+            val type = resolved[4] as java.lang.reflect.Field
             val hiddenPickers = WeakHashMap<View, Int>()
             fun updatePicker(view: View) {
                 val pickerType = type.getInt(view)

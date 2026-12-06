@@ -8,8 +8,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Toast;
 
-import org.jf.dexlib2.iface.reference.FieldReference;
-
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -19,6 +17,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 
@@ -26,9 +25,11 @@ import cc.ioctl.tmoe.R;
 import cc.ioctl.tmoe.lifecycle.Parasitics;
 import cc.ioctl.tmoe.rtti.deobf.HistoricalMenuSymbols;
 import cc.ioctl.tmoe.rtti.deobf.HostDexIndex;
+import cc.ioctl.tmoe.rtti.deobf.HostSymbolCache;
 import cc.ioctl.tmoe.ui.LocaleController;
 import cc.ioctl.tmoe.util.Initiator;
 import cc.ioctl.tmoe.util.dex.DexFieldDescriptor;
+import cc.ioctl.tmoe.util.dex.DexMethodDescriptor;
 import de.robv.android.xposed.XC_MethodHook;
 import de.robv.android.xposed.XposedBridge;
 
@@ -50,41 +51,74 @@ final class OptimizedHistoricalMessageMenu {
 
     private OptimizedHistoricalMessageMenu(BooleanSupplier enabled) throws Exception {
         this.enabled = enabled;
-        HistoricalMenuSymbols symbols = new HistoricalMenuSymbols(HostDexIndex.get());
-        createMenu = HostDexIndex.resolve(symbols.createMenu);
-        processOption = HostDexIndex.resolve(symbols.processOption);
-        openSearch = HostDexIndex.resolve(symbols.openSearch);
-        searchSender = HostDexIndex.resolve(symbols.searchSender);
-        showSearchList = HostDexIndex.resolve(symbols.showSearchList);
-        getUser = HostDexIndex.resolve(symbols.getUser);
-        getChat = HostDexIndex.resolve(symbols.getChat);
-        forward = HostDexIndex.resolve(symbols.forward);
-        groupedMessage = HostDexIndex.resolve(symbols.groupedMessage);
-        sendMessage = HostDexIndex.resolve(symbols.sendMessage);
-        textParams = HostDexIndex.resolve(symbols.textParams);
-        sendSticker = HostDexIndex.resolve(symbols.sendSticker);
-        getInputUser = HostDexIndex.resolve(symbols.getInputUser);
-        selectedMessage = field(symbols.selectedMessage);
-        messageOwner = field(symbols.messageOwner);
-        groupMessages = field(symbols.groupMessages);
-        dialogId = field(symbols.dialogId);
-        threadMessage = field(symbols.threadMessage);
-        Class<?> cell = Initiator.loadClass(symbols.menuCellConstructor.getDefiningClass());
-        Constructor<?> constructor = null;
-        for (Constructor<?> candidate : cell.getDeclaredConstructors()) {
-            Class<?>[] types = candidate.getParameterTypes();
-            if (types.length != symbols.menuCellConstructor.getParameterTypes().size()) continue;
-            boolean matches = true;
-            for (int i = 0; i < types.length; i++) {
-                matches &= DexFieldDescriptor.getTypeSig(types[i])
-                        .contentEquals(symbols.menuCellConstructor.getParameterTypes().get(i));
-            }
-            if (matches) constructor = candidate;
-        }
-        if (constructor == null) throw new NoSuchMethodException("Message menu cell constructor");
-        menuCell = constructor;
-        menuCell.setAccessible(true);
-        setTextAndIcon = findSetTextAndIcon(cell);
+        Object[] resolved = HostSymbolCache.resolve("historical_menu", 19,
+                index -> {
+                    HistoricalMenuSymbols s = new HistoricalMenuSymbols(index);
+                    return new String[]{
+                            s.createMenu.toString(),
+                            s.processOption.toString(),
+                            s.openSearch.toString(),
+                            s.searchSender.toString(),
+                            s.showSearchList.toString(),
+                            s.getUser.toString(),
+                            s.getChat.toString(),
+                            s.forward.toString(),
+                            s.groupedMessage.toString(),
+                            s.sendMessage.toString(),
+                            s.textParams.toString(),
+                            s.sendSticker.toString(),
+                            s.getInputUser.toString(),
+                            HostSymbolCache.fieldKey(s.selectedMessage),
+                            HostSymbolCache.fieldKey(s.messageOwner),
+                            HostSymbolCache.fieldKey(s.groupMessages),
+                            HostSymbolCache.fieldKey(s.dialogId),
+                            HostSymbolCache.fieldKey(s.threadMessage),
+                            s.menuCellConstructor.toString()
+                    };
+                },
+                d -> {
+                    Object[] out = new Object[20];
+                    for (int i = 0; i < 13; i++) out[i] = HostDexIndex.resolveDescriptor(d[i]);
+                    for (int i = 13; i < 18; i++) out[i] = HostSymbolCache.resolveField(d[i]);
+                    DexMethodDescriptor ctorDesc = new DexMethodDescriptor(d[18]);
+                    Class<?> cell = Initiator.loadClass(ctorDesc.declaringClass);
+                    List<String> expectedParams = ctorDesc.getParameterTypes();
+                    Constructor<?> constructor = null;
+                    for (Constructor<?> candidate : cell.getDeclaredConstructors()) {
+                        Class<?>[] types = candidate.getParameterTypes();
+                        if (types.length != expectedParams.size()) continue;
+                        boolean matches = true;
+                        for (int i = 0; i < types.length; i++) {
+                            matches &= DexFieldDescriptor.getTypeSig(types[i]).equals(expectedParams.get(i));
+                        }
+                        if (matches) constructor = candidate;
+                    }
+                    if (constructor == null) throw new NoSuchMethodException("Message menu cell constructor");
+                    constructor.setAccessible(true);
+                    out[18] = constructor;
+                    out[19] = findSetTextAndIcon(cell);
+                    return out;
+                });
+        createMenu = (Method) resolved[0];
+        processOption = (Method) resolved[1];
+        openSearch = (Method) resolved[2];
+        searchSender = (Method) resolved[3];
+        showSearchList = (Method) resolved[4];
+        getUser = (Method) resolved[5];
+        getChat = (Method) resolved[6];
+        forward = (Method) resolved[7];
+        groupedMessage = (Method) resolved[8];
+        sendMessage = (Method) resolved[9];
+        textParams = (Method) resolved[10];
+        sendSticker = (Method) resolved[11];
+        getInputUser = (Method) resolved[12];
+        selectedMessage = (Field) resolved[13];
+        messageOwner = (Field) resolved[14];
+        groupMessages = (Field) resolved[15];
+        dialogId = (Field) resolved[16];
+        threadMessage = (Field) resolved[17];
+        menuCell = (Constructor<?>) resolved[18];
+        setTextAndIcon = (Method) resolved[19];
     }
 
     private static Method findSetTextAndIcon(Class<?> cell) throws NoSuchMethodException {
@@ -104,12 +138,6 @@ final class OptimizedHistoricalMessageMenu {
         if (found == null) throw new NoSuchMethodException("Message menu setTextAndIcon");
         found.setAccessible(true);
         return found;
-    }
-
-    private static Field field(FieldReference ref) throws ReflectiveOperationException {
-        Field field = Initiator.loadClass(ref.getDefiningClass()).getDeclaredField(ref.getName());
-        field.setAccessible(true);
-        return field;
     }
 
     private void install() throws Exception {

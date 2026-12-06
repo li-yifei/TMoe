@@ -62,17 +62,44 @@ object LocalGroupMemberList : CommonDynamicHook() {
                 it.name == "showUsersResult" && it.parameterTypes.size == 3
             }
         } else {
-            val symbols = MemberHistorySymbols.mentions(HostDexIndex.get())
-            searchUsernameOrHashtag = HostDexIndex.resolve(symbols.search)
-            showUsersResult = HostDexIndex.resolve(symbols.showUsers)
-            kMentionsAdapter = searchUsernameOrHashtag.declaringClass
-            mChatActivity_getCurrentChat = HostDexIndex.resolve(symbols.currentChat)
-            kChatActivity = mChatActivity_getCurrentChat.declaringClass
-            fMentionsAdapter_info = kMentionsAdapter.getDeclaredField(symbols.info.name)
-            fMentionsAdapter_chat = kMentionsAdapter.getDeclaredField(symbols.chat.name)
-            fMentionsAdapter_parentFragment = kMentionsAdapter.getDeclaredField(symbols.parent.name)
-            fMentionsAdapter_resultStartPosition = kMentionsAdapter.getDeclaredField(symbols.start.name)
-            fMentionsAdapter_resultLength = kMentionsAdapter.getDeclaredField(symbols.length.name)
+            val resolved = cc.ioctl.tmoe.rtti.deobf.HostSymbolCache.resolve("member_mentions", 8,
+                { index ->
+                    val s = MemberHistorySymbols.mentions(index)
+                    arrayOf(
+                        s.search.toString(),
+                        s.showUsers.toString(),
+                        s.currentChat.toString(),
+                        s.info.name,
+                        s.chat.name,
+                        s.parent.name,
+                        s.start.name,
+                        s.length.name
+                    )
+                },
+                { d ->
+                    val search = HostDexIndex.resolveDescriptor(d[0])
+                    val show = HostDexIndex.resolveDescriptor(d[1])
+                    val adapter = search.declaringClass
+                    val curChat = HostDexIndex.resolveDescriptor(d[2])
+                    arrayOf(
+                        search, show, adapter, curChat, curChat.declaringClass,
+                        adapter.getDeclaredField(d[3]),
+                        adapter.getDeclaredField(d[4]),
+                        adapter.getDeclaredField(d[5]),
+                        adapter.getDeclaredField(d[6]),
+                        adapter.getDeclaredField(d[7])
+                    )
+                })
+            searchUsernameOrHashtag = resolved[0] as Method
+            showUsersResult = resolved[1] as Method
+            kMentionsAdapter = resolved[2] as Class<*>
+            mChatActivity_getCurrentChat = resolved[3] as Method
+            kChatActivity = resolved[4] as Class<*>
+            fMentionsAdapter_info = resolved[5] as Field
+            fMentionsAdapter_chat = resolved[6] as Field
+            fMentionsAdapter_parentFragment = resolved[7] as Field
+            fMentionsAdapter_resultStartPosition = resolved[8] as Field
+            fMentionsAdapter_resultLength = resolved[9] as Field
         }
         listOf(fMentionsAdapter_info, fMentionsAdapter_chat, fMentionsAdapter_parentFragment,
             fMentionsAdapter_resultStartPosition, fMentionsAdapter_resultLength).forEach { it.isAccessible = true }

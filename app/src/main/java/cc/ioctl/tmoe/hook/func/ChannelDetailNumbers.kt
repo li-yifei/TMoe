@@ -3,7 +3,7 @@ package cc.ioctl.tmoe.hook.func
 import cc.ioctl.tmoe.base.annotation.FunctionHookEntry
 import cc.ioctl.tmoe.hook.base.CommonDynamicHook
 import cc.ioctl.tmoe.rtti.deobf.ContentHookSymbols
-import cc.ioctl.tmoe.rtti.deobf.HostDexIndex
+import cc.ioctl.tmoe.rtti.deobf.HostSymbolCache
 import com.github.kyuubiran.ezxhelper.utils.*
 
 @FunctionHookEntry
@@ -14,7 +14,9 @@ object ChannelDetailNumbers : CommonDynamicHook() {
         val method = if (legacy != null) {
             findMethod(legacy) { name == "formatShortNumber" && parameterTypes.size == 2 }
         } else {
-            HostDexIndex.resolve(ContentHookSymbols.shortNumber(HostDexIndex.get()))
+            HostSymbolCache.resolveMethod("short_number") { index ->
+                ContentHookSymbols.shortNumber(index)
+            }
         }
         // R8 can reorder the two parameters while retaining both types.
         val numberIndex = method.parameterTypes.indexOf(Int::class.javaPrimitiveType)

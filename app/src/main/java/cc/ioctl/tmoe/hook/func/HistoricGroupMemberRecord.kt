@@ -64,9 +64,19 @@ object HistoricGroupMemberRecord : CommonDynamicHook() {
             setCount = namedLayout.getDeclaredMethod("setCommonGroupsCount", Integer.TYPE)
             dialogIdField = namedLayout.getDeclaredField("dialog_id")
         } else {
-            val symbols = MemberHistorySymbols.history(HostDexIndex.get())
-            setCount = HostDexIndex.resolve(symbols.setCount)
-            dialogIdField = setCount.declaringClass.getDeclaredField(symbols.dialogId.name)
+            val (resolvedSetCount, resolvedDialogId) = cc.ioctl.tmoe.rtti.deobf.HostSymbolCache.resolve(
+                "member_history", 2,
+                { index ->
+                    val s = MemberHistorySymbols.history(index)
+                    arrayOf(s.setCount.toString(), s.dialogId.name)
+                },
+                { d ->
+                    val m = HostDexIndex.resolveDescriptor(d[0])
+                    val f = m.declaringClass.getDeclaredField(d[1])
+                    m to f
+                })
+            setCount = resolvedSetCount
+            dialogIdField = resolvedDialogId
         }
         dialogIdField.isAccessible = true
         HookUtils.hookBeforeIfEnabled(this, setCount) { param ->

@@ -2,7 +2,7 @@ package cc.ioctl.tmoe.hook.func
 
 import cc.ioctl.tmoe.base.annotation.FunctionHookEntry
 import cc.ioctl.tmoe.hook.base.CommonDynamicHook
-import cc.ioctl.tmoe.rtti.deobf.HostDexIndex
+import cc.ioctl.tmoe.rtti.deobf.HostSymbolCache
 import cc.ioctl.tmoe.rtti.deobf.PrivacyReactionResolver
 import com.github.kyuubiran.ezxhelper.utils.argTypes
 import com.github.kyuubiran.ezxhelper.utils.field
@@ -17,9 +17,11 @@ import com.github.kyuubiran.ezxhelper.utils.tryOrLogFalse
 object HideServiceStories : CommonDynamicHook() {
     override fun initOnce(): Boolean = tryOrLogFalse {
         if (loadClassOrNull("org.telegram.messenger.UserObject") == null) {
-            val index = HostDexIndex.get()
-            val service = HostDexIndex.resolve(PrivacyReactionResolver.isService(index))
-            val getUser = HostDexIndex.resolve(PrivacyReactionResolver.getUser(index))
+            val methods = HostSymbolCache.resolveMethods("service_stories", 2) { index ->
+                listOf(PrivacyReactionResolver.isService(index), PrivacyReactionResolver.getUser(index))
+            }
+            val service = methods[0]
+            val getUser = methods[1]
             val hidden = getUser.returnType.getField("stories_hidden")
             getUser.hookAfter { param ->
                 val user = param.result

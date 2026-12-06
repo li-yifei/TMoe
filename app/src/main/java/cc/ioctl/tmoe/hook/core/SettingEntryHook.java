@@ -14,6 +14,7 @@ import cc.ioctl.tmoe.fragment.SettingsFragment;
 import cc.ioctl.tmoe.lifecycle.Parasitics;
 import cc.ioctl.tmoe.rtti.ProxyFragmentRttiHandler;
 import cc.ioctl.tmoe.rtti.deobf.HostDexIndex;
+import cc.ioctl.tmoe.rtti.deobf.HostSymbolCache;
 import cc.ioctl.tmoe.rtti.deobf.SettingsDexResolver;
 import cc.ioctl.tmoe.ui.LocaleController;
 import cc.ioctl.tmoe.util.HostInfo;
@@ -165,17 +166,35 @@ public class SettingEntryHook implements Initializable, ProfileActivityRowHook.C
     }
 
     private static void hookOptimizedSettings() throws Exception {
-        SettingsDexResolver.Symbols symbols = SettingsDexResolver.resolve(HostDexIndex.get());
-        sSettingsCellFactoryMethod = HostDexIndex.resolve(symbols.factory);
-        sSettingsCellFactoryMethod.setAccessible(true);
-        sSettingsItemId = sSettingsCellFactoryMethod.getReturnType().getDeclaredField(symbols.itemId.getName());
-        sSettingsItemId.setAccessible(true);
-        Method fill = HostDexIndex.resolve(symbols.fillItems);
-        Method click = HostDexIndex.resolve(symbols.onClick);
-        int listIndex = symbols.fillItems.getParameterTypes().indexOf("Ljava/util/ArrayList;");
-        int itemIndex = symbols.onClick.getParameterTypes().indexOf(symbols.factory.getReturnType());
+        Object[] resolved = HostSymbolCache.resolve("settings_entry", 4,
+                index -> {
+                    SettingsDexResolver.Symbols symbols = SettingsDexResolver.resolve(index);
+                    return new String[]{
+                            symbols.factory.toString(),
+                            symbols.fillItems.toString(),
+                            symbols.onClick.toString(),
+                            symbols.itemId.getName()
+                    };
+                },
+                d -> {
+                    Method factory = HostDexIndex.resolveDescriptor(d[0]);
+                    Method fill = HostDexIndex.resolveDescriptor(d[1]);
+                    Method click = HostDexIndex.resolveDescriptor(d[2]);
+                    Field itemId = factory.getReturnType().getDeclaredField(d[3]);
+                    itemId.setAccessible(true);
+                    return new Object[]{factory, fill, click, itemId};
+                });
+        sSettingsCellFactoryMethod = (Method) resolved[0];
+        Method fill = (Method) resolved[1];
+        Method click = (Method) resolved[2];
+        sSettingsItemId = (Field) resolved[3];
+        int listIndex = java.util.Arrays.asList(fill.getParameterTypes()).indexOf(ArrayList.class);
+        int itemIndex = java.util.Arrays.asList(click.getParameterTypes()).indexOf(sSettingsCellFactoryMethod.getReturnType());
+        if (listIndex < 0 || itemIndex < 0) {
+            throw new IllegalStateException("Unexpected settings callback parameters: " + fill + "; " + click);
+        }
         installSettingsHooks(fill, click, listIndex, itemIndex);
-        Utils.logd("Resolved optimized settings: " + symbols.fillItems + "; " + symbols.onClick);
+        Utils.logd("Resolved optimized settings: " + fill + "; " + click);
     }
 
     public static boolean hasOptimizedSettingsActivityEntry() {

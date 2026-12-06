@@ -3,7 +3,7 @@ package cc.ioctl.tmoe.hook.func
 import cc.ioctl.tmoe.base.annotation.FunctionHookEntry
 import cc.ioctl.tmoe.hook.base.CommonDynamicHook
 import cc.ioctl.tmoe.rtti.deobf.AdditionalUiHookSymbols
-import cc.ioctl.tmoe.rtti.deobf.HostDexIndex
+import cc.ioctl.tmoe.rtti.deobf.HostSymbolCache
 import com.github.kyuubiran.ezxhelper.utils.hookBefore
 import com.github.kyuubiran.ezxhelper.utils.loadClassOrNull
 
@@ -12,7 +12,9 @@ object ForceBlurChatAvailable : CommonDynamicHook() {
     override fun initOnce(): Boolean {
         val method = loadClassOrNull("org.telegram.messenger.SharedConfig")?.declaredMethods
             ?.singleOrNull { it.name == "canBlurChat" && it.parameterTypes.isEmpty() }
-            ?: HostDexIndex.resolve(AdditionalUiHookSymbols.canBlurChat(HostDexIndex.get()))
+            ?: HostSymbolCache.resolveMethod("can_blur_chat") { index ->
+                AdditionalUiHookSymbols.canBlurChat(index)
+            }
         method.hookBefore {
             if (!isEnabled)return@hookBefore
 

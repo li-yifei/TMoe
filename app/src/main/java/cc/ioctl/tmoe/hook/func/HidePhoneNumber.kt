@@ -5,6 +5,7 @@ import android.widget.TextView
 import cc.ioctl.tmoe.base.annotation.FunctionHookEntry
 import cc.ioctl.tmoe.hook.base.CommonDynamicHook
 import cc.ioctl.tmoe.rtti.deobf.HostDexIndex
+import cc.ioctl.tmoe.rtti.deobf.HostSymbolCache
 import cc.ioctl.tmoe.rtti.deobf.PrivacyReactionResolver
 import com.github.kyuubiran.ezxhelper.utils.*
 
@@ -14,11 +15,16 @@ object HidePhoneNumber : CommonDynamicHook() {
     //ProfileActivity.java hidePhone = true;          updateListAnimated(false);
     override fun initOnce(): Boolean = tryOrLogFalse {
         if (loadClassOrNull("org.telegram.ui.Cells.DrawerProfileCell") == null) {
-            val symbols = PrivacyReactionResolver.phoneHeader(HostDexIndex.get())
-            val update = HostDexIndex.resolve(symbols.update)
-            val subtitle = update.declaringClass.getDeclaredField(symbols.subtitle.name).apply {
-                isAccessible = true
-            }
+            val (update, subtitle) = HostSymbolCache.resolve("phone_header", 2,
+                { index ->
+                    val symbols = PrivacyReactionResolver.phoneHeader(index)
+                    arrayOf(symbols.update.toString(), symbols.subtitle.name)
+                },
+                { d ->
+                    val m = HostDexIndex.resolveDescriptor(d[0])
+                    val f = m.declaringClass.getDeclaredField(d[1]).apply { isAccessible = true }
+                    m to f
+                })
             update.hookAfter { param ->
                 if (isEnabled) {
                     val text = subtitle.get(param.thisObject) as? TextView ?: return@hookAfter

@@ -2,7 +2,7 @@ package cc.ioctl.tmoe.hook.func
 
 import cc.ioctl.tmoe.base.annotation.FunctionHookEntry
 import cc.ioctl.tmoe.hook.base.CommonDynamicHook
-import cc.ioctl.tmoe.rtti.deobf.HostDexIndex
+import cc.ioctl.tmoe.rtti.deobf.HostSymbolCache
 import cc.ioctl.tmoe.rtti.deobf.StickerReactionResolver
 import cc.ioctl.tmoe.util.HookUtils
 import cc.ioctl.tmoe.util.Initiator
@@ -19,7 +19,9 @@ object HidePremiumStickerSetTab : CommonDynamicHook() {
             ?.filter { it.name == "getRecentStickers" && it.parameterTypes.isNotEmpty()
                 && it.parameterTypes[0] == Int::class.javaPrimitiveType }
             ?.maxByOrNull { it.parameterTypes.size }
-            ?: HostDexIndex.resolve(StickerReactionResolver.recentStickers(HostDexIndex.get()))
+            ?: HostSymbolCache.resolveMethod("recent_stickers") { index ->
+                StickerReactionResolver.recentStickers(index)
+            }
 
         HookUtils.hookBeforeIfEnabled(this, getRecentStickers) {
             val args = it.args

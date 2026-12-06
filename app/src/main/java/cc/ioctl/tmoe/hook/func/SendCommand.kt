@@ -7,7 +7,7 @@ import cc.ioctl.tmoe.R
 import cc.ioctl.tmoe.base.annotation.FunctionHookEntry
 import cc.ioctl.tmoe.hook.base.CommonDynamicHook
 import cc.ioctl.tmoe.lifecycle.Parasitics
-import cc.ioctl.tmoe.rtti.deobf.HostDexIndex
+import cc.ioctl.tmoe.rtti.deobf.HostSymbolCache
 import cc.ioctl.tmoe.rtti.deobf.InteractionHookSymbols
 import com.github.kyuubiran.ezxhelper.utils.hookBefore
 import com.github.kyuubiran.ezxhelper.utils.loadClass
@@ -20,7 +20,9 @@ object SendCommand : CommonDynamicHook() {
     override fun initOnce(): Boolean = tryOrLogFalse {
         val target = loadClass("org.telegram.ui.Components.ChatActivityEnterView").declaredMethods
             .singleOrNull { it.name == "setCommand" && it.parameterTypes.size == 4 }
-            ?: HostDexIndex.resolve(InteractionHookSymbols.command(HostDexIndex.get()))
+            ?: HostSymbolCache.resolveMethod("send_command") { index ->
+                InteractionHookSymbols.command(index)
+            }
         target.hookBefore {
             if (!isEnabled)return@hookBefore
 

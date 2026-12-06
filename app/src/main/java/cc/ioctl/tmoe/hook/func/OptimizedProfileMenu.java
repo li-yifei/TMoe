@@ -13,6 +13,7 @@ import cc.ioctl.tmoe.R;
 import cc.ioctl.tmoe.hook.base.CommonDynamicHook;
 import cc.ioctl.tmoe.lifecycle.Parasitics;
 import cc.ioctl.tmoe.rtti.deobf.HostDexIndex;
+import cc.ioctl.tmoe.rtti.deobf.HostSymbolCache;
 import cc.ioctl.tmoe.rtti.deobf.ProfileMenuSymbols;
 import cc.ioctl.tmoe.rtti.deobf.ReloadMenuSymbols;
 import cc.ioctl.tmoe.ui.LocaleController;
@@ -32,17 +33,36 @@ final class OptimizedProfileMenu {
     }
 
     static void install(CommonDynamicHook hook, boolean showId) throws Exception {
-        HostDexIndex index = HostDexIndex.get();
-        ProfileMenuSymbols profile = new ProfileMenuSymbols(index);
-        ReloadMenuSymbols menu = new ReloadMenuSymbols(index);
-        Method create = HostDexIndex.resolve(profile.createMenu);
-        Method open = HostDexIndex.resolve(profile.openLinkedChat);
-        Method add = HostDexIndex.resolve(menu.addSubItem);
-        Method close = HostDexIndex.resolve(menu.closeSubMenu);
-        Field currentChat = create.getDeclaringClass().getDeclaredField(profile.chat.getName());
-        Field chatInfo = create.getDeclaringClass().getDeclaredField(profile.chatInfo.getName());
-        currentChat.setAccessible(true);
-        chatInfo.setAccessible(true);
+        Object[] resolved = HostSymbolCache.resolve("profile_menu", 6,
+                index -> {
+                    ProfileMenuSymbols profile = new ProfileMenuSymbols(index);
+                    ReloadMenuSymbols menu = new ReloadMenuSymbols(index);
+                    return new String[]{
+                            profile.createMenu.toString(),
+                            profile.openLinkedChat.toString(),
+                            menu.addSubItem.toString(),
+                            menu.closeSubMenu.toString(),
+                            profile.chat.getName(),
+                            profile.chatInfo.getName()
+                    };
+                },
+                d -> {
+                    Method create = HostDexIndex.resolveDescriptor(d[0]);
+                    Method open = HostDexIndex.resolveDescriptor(d[1]);
+                    Method add = HostDexIndex.resolveDescriptor(d[2]);
+                    Method close = HostDexIndex.resolveDescriptor(d[3]);
+                    Field currentChat = create.getDeclaringClass().getDeclaredField(d[4]);
+                    Field chatInfo = create.getDeclaringClass().getDeclaredField(d[5]);
+                    currentChat.setAccessible(true);
+                    chatInfo.setAccessible(true);
+                    return new Object[]{create, open, add, close, currentChat, chatInfo};
+                });
+        Method create = (Method) resolved[0];
+        Method open = (Method) resolved[1];
+        Method add = (Method) resolved[2];
+        Method close = (Method) resolved[3];
+        Field currentChat = (Field) resolved[4];
+        Field chatInfo = (Field) resolved[5];
         HookUtils.hookAfterIfEnabled(hook, create, param -> {
             Object fragment = param.thisObject;
             View options = null;

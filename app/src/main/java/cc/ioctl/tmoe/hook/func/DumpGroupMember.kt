@@ -161,7 +161,7 @@ object DumpGroupMember : CommonDynamicHook() {
         }
 
         // Resolve storage and UI symbols before registering callbacks.
-        val index by lazy { HostDexIndex.get() }
+        val profile = Initiator.loadClass("org.telegram.ui.ProfileActivity")
         val putChatsInternal: Method = try {
             val storage = Initiator.loadClass("org.telegram.messenger.MessagesStorage")
             try {
@@ -170,18 +170,23 @@ object DumpGroupMember : CommonDynamicHook() {
                 storage.getDeclaredMethod("putChatsInternal", java.util.ArrayList::class.java)
             }
         } catch (e: ReflectiveOperationException) {
-            HostDexIndex.resolve(MemberAccessSymbols.putChats(index))
+            cc.ioctl.tmoe.rtti.deobf.HostSymbolCache.resolveMethod("dump_put_chats") { idx ->
+                MemberAccessSymbols.putChats(idx)
+            }
         }
-        val profile = Initiator.loadClass("org.telegram.ui.ProfileActivity")
         val onlineTextField = try {
             profile.getDeclaredField("onlineTextView")
         } catch (e: NoSuchFieldException) {
-            profile.getDeclaredField(MemberAccessSymbols.onlineText(index).name)
+            cc.ioctl.tmoe.rtti.deobf.HostSymbolCache.resolve("dump_online_text", 1,
+                { idx -> arrayOf(MemberAccessSymbols.onlineText(idx).name) },
+                { d -> profile.getDeclaredField(d[0]) })
         }.apply { isAccessible = true }
         profileChatId = try {
             profile.getDeclaredField("chatId")
         } catch (e: NoSuchFieldException) {
-            profile.getDeclaredField(MemberAccessSymbols.profileChatId(index).name)
+            cc.ioctl.tmoe.rtti.deobf.HostSymbolCache.resolve("dump_profile_chat_id", 1,
+                { idx -> arrayOf(MemberAccessSymbols.profileChatId(idx).name) },
+                { d -> profile.getDeclaredField(d[0]) })
         }.apply { isAccessible = true }
         val createProfileView = profile.getDeclaredMethod("createView", Context::class.java)
 

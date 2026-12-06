@@ -23,6 +23,13 @@ public class ClassLocator {
         if (kThemeClass != null) {
             return kThemeClass;
         }
+        String cachedTheme = HostSymbolCache.getCachedSingleString("theme_class");
+        if (cachedTheme != null) {
+            kThemeClass = Initiator.load(cachedTheme);
+            if (kThemeClass != null) {
+                return kThemeClass;
+            }
+        }
         kThemeClass = DexKit.loadClassFromCache(DexKit.C_THEME);
         if (kThemeClass == null) {
             kThemeFastFail = true;
@@ -36,10 +43,11 @@ public class ClassLocator {
             return kThemeClass;
         }
         try {
-            String descriptor = HostDexIndex.get().uniqueMethod(m ->
-                    m.getDefiningClass().startsWith("Lorg/telegram/ui/ActionBar/")
-                            && HostDexIndex.hasString(m, "light sensor unregistered")).getDefiningClass();
-            kThemeClass = Initiator.load(descriptor);
+            kThemeClass = HostSymbolCache.resolveClass("theme_class", index ->
+                    index.uniqueHostMethodWithString("light sensor unregistered",
+                            m -> HostDexIndex.isHostClass(m.getDefiningClass(), "Lorg/telegram/ui/ActionBar/"))
+                            .getDefiningClass());
+            kThemeFastFail = false;
         } catch (Exception e) {
             Utils.loge(e);
         }

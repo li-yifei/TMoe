@@ -2,7 +2,7 @@ package cc.ioctl.tmoe.hook.func
 
 import cc.ioctl.tmoe.base.annotation.FunctionHookEntry
 import cc.ioctl.tmoe.hook.base.CommonDynamicHook
-import cc.ioctl.tmoe.rtti.deobf.HostDexIndex
+import cc.ioctl.tmoe.rtti.deobf.HostSymbolCache
 import cc.ioctl.tmoe.rtti.deobf.PrivacyReactionResolver
 import cc.ioctl.tmoe.util.HostInfo
 import cc.ioctl.tmoe.util.Initiator
@@ -39,8 +39,8 @@ object DisableQuickReaction : CommonDynamicHook() {
 
     override fun initOnce(): Boolean = tryOrLogFalse {
         if (loadClassOrNull("org.telegram.ui.ChatActivity") == null) {
-            getMethod("chat_double_tap_v2") {
-                HostDexIndex.resolve(PrivacyReactionResolver.doubleTapEnabled(HostDexIndex.get()))
+            HostSymbolCache.resolveMethod("quick_reaction") { index ->
+                PrivacyReactionResolver.doubleTapEnabled(index)
             }.hookBefore {
                 if (isEnabled) it.result = false
             }

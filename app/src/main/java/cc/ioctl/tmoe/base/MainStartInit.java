@@ -9,6 +9,7 @@ import cc.ioctl.tmoe.hook.func.DatabaseCorruptionWarning;
 import cc.ioctl.tmoe.lifecycle.Parasitics;
 import cc.ioctl.tmoe.rtti.ProxyFragmentRttiHandler;
 import cc.ioctl.tmoe.rtti.deobf.ClassLocator;
+import cc.ioctl.tmoe.rtti.deobf.HostDexIndex;
 import cc.ioctl.tmoe.util.HostInfo;
 import cc.ioctl.tmoe.util.Initiator;
 import cc.ioctl.tmoe.util.MultiProcess;
@@ -43,12 +44,19 @@ public class MainStartInit {
             // init lifecycle and resource injection
             Parasitics.injectModuleResources(app.getApplicationContext().getResources());
             Parasitics.initForStubActivity(app);
-            // init functional hooks
-            DynamicHookInit.loadHooks();
+            // pin HostDexIndex across all cold-start resolvers, then release immediately
+            try (AutoCloseable ignored = HostDexIndex.openScope()) {
+                // init functional hooks
+                DynamicHookInit.loadHooks();
+                // resolve Theme class while scope is open (no-op on warm cache hit)
+                initForClassLocator();
+            } catch (Exception e) {
+                Utils.loge(e);
+            }
+        } else {
+            initForClassLocator();
         }
         mPostInitialized = true;
-        // auxiliary init
-        initForClassLocator();
     }
 
     private static void findHostBaseFragmentAndInitForProxy() {
@@ -91,16 +99,12 @@ public class MainStartInit {
     private static void initForClassLocator() {
         Class<?> kTheme = ClassLocator.getThemeClass();
         if (kTheme == null) {
-            Utils.loge("can not find class Theme");
-            // maybe obfuscated
-            Utils.async(() -> {
-                Class<?> k = ClassLocator.findThemeClass();
-                if (k != null) {
-                    Utils.logd("find class Theme: " + k.getName());
-                } else {
-                    Utils.loge("can not find class Theme");
-                }
-            });
+            Class<?> k = ClassLocator.findThemeClass();
+            if (k != null) {
+                Utils.logd("find class Theme: " + k.getName());
+            } else {
+                Utils.loge("can not find class Theme");
+            }
         }
     }
 }

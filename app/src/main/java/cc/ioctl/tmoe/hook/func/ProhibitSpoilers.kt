@@ -2,7 +2,7 @@ package cc.ioctl.tmoe.hook.func
 
 import cc.ioctl.tmoe.base.annotation.FunctionHookEntry
 import cc.ioctl.tmoe.hook.base.CommonDynamicHook
-import cc.ioctl.tmoe.rtti.deobf.HostDexIndex
+import cc.ioctl.tmoe.rtti.deobf.HostSymbolCache
 import cc.ioctl.tmoe.rtti.deobf.InteractionHookSymbols
 import com.github.kyuubiran.ezxhelper.utils.*
 
@@ -11,7 +11,9 @@ object ProhibitSpoilers : CommonDynamicHook() {
     override fun initOnce(): Boolean = tryOrLogFalse {
         if (loadClassOrNull("org.telegram.messenger.MessageObject") == null ||
             loadClassOrNull("org.telegram.ui.Components.spoilers.SpoilerEffect") == null) {
-            val targets = InteractionHookSymbols.spoilers(HostDexIndex.get()).map(HostDexIndex::resolve)
+            val targets = HostSymbolCache.resolveMethods("spoilers", 2) { index ->
+                InteractionHookSymbols.spoilers(index)
+            }
             targets[0].hookBefore { if (isEnabled) it.result = null }
             targets[1].hookBefore { if (isEnabled) it.result = false }
             return@tryOrLogFalse

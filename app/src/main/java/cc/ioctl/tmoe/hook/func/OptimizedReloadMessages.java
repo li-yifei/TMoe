@@ -13,7 +13,7 @@ import java.util.List;
 import cc.ioctl.tmoe.R;
 import cc.ioctl.tmoe.hook.base.CommonDynamicHook;
 import cc.ioctl.tmoe.lifecycle.Parasitics;
-import cc.ioctl.tmoe.rtti.deobf.HostDexIndex;
+import cc.ioctl.tmoe.rtti.deobf.HostSymbolCache;
 import cc.ioctl.tmoe.rtti.deobf.ReloadMenuSymbols;
 import cc.ioctl.tmoe.ui.LocaleController;
 import cc.ioctl.tmoe.util.HookUtils;
@@ -23,11 +23,14 @@ final class OptimizedReloadMessages {
     private static final int RELOAD_ID = 1001001;
 
     static void install(CommonDynamicHook hook) throws Exception {
-        ReloadMenuSymbols symbols = new ReloadMenuSymbols(HostDexIndex.get());
-        Method createView = HostDexIndex.resolve(symbols.createView);
-        Method jumpToDate = HostDexIndex.resolve(symbols.jumpToDate);
-        Method addSubItem = HostDexIndex.resolve(symbols.addSubItem);
-        Method closeSubMenu = HostDexIndex.resolve(symbols.closeSubMenu);
+        List<Method> resolved = HostSymbolCache.resolveMethods("reload_menu", 4, index -> {
+            ReloadMenuSymbols s = new ReloadMenuSymbols(index);
+            return List.of(s.createView, s.jumpToDate, s.addSubItem, s.closeSubMenu);
+        });
+        Method createView = resolved.get(0);
+        Method jumpToDate = resolved.get(1);
+        Method addSubItem = resolved.get(2);
+        Method closeSubMenu = resolved.get(3);
         List<Field> menuFields = new ArrayList<>();
         for (Field field : createView.getDeclaringClass().getDeclaredFields()) {
             if (addSubItem.getDeclaringClass().isAssignableFrom(field.getType())) {

@@ -7,6 +7,7 @@ import java.util.List;
 
 import cc.ioctl.tmoe.rtti.deobf.AccountAccessSymbols;
 import cc.ioctl.tmoe.rtti.deobf.HostDexIndex;
+import cc.ioctl.tmoe.rtti.deobf.HostSymbolCache;
 import cc.ioctl.tmoe.util.Initiator;
 import cc.ioctl.tmoe.util.Utils;
 
@@ -105,12 +106,28 @@ public class AccountController {
             configAccess = new ConfigAccess(cls.getDeclaredMethod("getInstance", int.class),
                     cls.getDeclaredField("selectedAccount"), cls.getDeclaredField("clientUserId"));
         } catch (ClassNotFoundException | NoSuchMethodException | NoSuchFieldException e) {
-            AccountAccessSymbols.Config symbols = AccountAccessSymbols.config(HostDexIndex.get());
-            Method instance = HostDexIndex.resolve(symbols.instance);
-            Class<?> cls = instance.getDeclaringClass();
-            configAccess = new ConfigAccess(instance,
-                    cls.getDeclaredField(symbols.selectedAccount.getName()),
-                    cls.getDeclaredField(symbols.clientUserId.getName()));
+            try {
+                configAccess = HostSymbolCache.resolve("account_config", 3,
+                        index -> {
+                            AccountAccessSymbols.Config symbols = AccountAccessSymbols.config(index);
+                            return new String[]{
+                                    symbols.instance.toString(),
+                                    symbols.selectedAccount.getName(),
+                                    symbols.clientUserId.getName()
+                            };
+                        },
+                        d -> {
+                            Method instance = HostDexIndex.resolveDescriptor(d[0]);
+                            Class<?> cls = instance.getDeclaringClass();
+                            return new ConfigAccess(instance,
+                                    cls.getDeclaredField(d[1]),
+                                    cls.getDeclaredField(d[2]));
+                        });
+            } catch (IOException | ReflectiveOperationException ex) {
+                throw ex;
+            } catch (Exception ex) {
+                throw new IllegalStateException(ex);
+            }
         }
         return configAccess;
     }
@@ -124,9 +141,14 @@ public class AccountController {
                     cls.getDeclaredMethod("getChat", Long.class), cls.getDeclaredMethod("getUser", Long.class),
                     cls.getDeclaredMethod("getInputChannel", long.class)};
         } catch (ClassNotFoundException | NoSuchMethodException e) {
-            List<org.jf.dexlib2.iface.Method> symbols = AccountAccessSymbols.messages(HostDexIndex.get());
-            resolved = new Method[symbols.size()];
-            for (int i = 0; i < resolved.length; i++) resolved[i] = HostDexIndex.resolve(symbols.get(i));
+            try {
+                List<Method> methods = HostSymbolCache.resolveMethods("account_messages", 4, AccountAccessSymbols::messages);
+                resolved = methods.toArray(new Method[0]);
+            } catch (IOException | ReflectiveOperationException ex) {
+                throw ex;
+            } catch (Exception ex) {
+                throw new IllegalStateException(ex);
+            }
         }
         for (Method method : resolved) method.setAccessible(true);
         messageAccess = resolved;
