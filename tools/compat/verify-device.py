@@ -16,6 +16,17 @@ def run(*args, **kwargs):
     return subprocess.run([str(arg) for arg in args], check=True, **kwargs)
 
 
+def cached_jar(caches, group, artifact, version):
+    # Gradle may cache sources and Javadoc alongside the executable jar.
+    directory = caches / group / artifact / version
+    matches = list(directory.glob(f"*/{artifact}-{version}.jar"))
+    if not matches:
+        raise RuntimeError(f"Resolve {group}:{artifact}:{version} through Gradle first")
+    if len(matches) > 1:
+        raise RuntimeError(f"Multiple binary jars for {artifact}:{version} in {directory}")
+    return matches[0]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--serial", required=True)
@@ -25,14 +36,8 @@ def main():
     root = Path(__file__).resolve().parents[2]
     caches = Path(os.environ.get("GRADLE_USER_HOME", Path.home() / ".gradle")) / "caches/modules-2/files-2.1"
 
-    def jar(group, artifact, version):
-        matches = list((caches / group / artifact / version).glob("*/*.jar"))
-        if len(matches) != 1:
-            raise RuntimeError(f"Resolve {group}:{artifact}:{version} through Gradle first")
-        return matches[0]
-
-    dexlib = jar("org.smali", "dexlib2", "2.5.2")
-    xposed = jar("de.robv.android.xposed", "api", "82")
+    dexlib = cached_jar(caches, "org.smali", "dexlib2", "2.5.2")
+    xposed = cached_jar(caches, "de.robv.android.xposed", "api", "82")
     android = args.sdk / "platforms/android-35/android.jar"
     d8 = args.sdk / "build-tools/35.0.0/d8"
     classes = root / "app/build/intermediates/javac/modernDebug/compileModernDebugJavaWithJavac/classes"
